@@ -1,0 +1,70 @@
+name: Build Release x64 Portable (Test)
+
+on:
+  push:
+    branches:
+      - build/tap-retry-test
+  workflow_dispatch:
+
+env:
+  VCPKG_BINARY_SOURCES: 'clear;nuget,https://pkgs.dev.azure.com/TranslucentTB/TranslucentTB/_packaging/VcpkgCache/nuget/v3/index.json,read'
+
+jobs:
+  build-x64-release:
+    runs-on: windows-2025-vs2026
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Update app manifest
+        shell: pwsh
+        run: |
+          ./.azp/scripts/update-manifest.ps1 -BuildType Dev
+
+      - name: Integrate vcpkg
+        shell: pwsh
+        run: |
+          $vcpkg = if (Test-Path 'C:\vcpkg\vcpkg.exe') { 'C:\vcpkg\vcpkg.exe' } else { Join-Path $env:VCPKG_INSTALLATION_ROOT 'vcpkg.exe' }
+          & $vcpkg integrate install
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+        with:
+          nuget-version: '7.0.1'
+
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: |
+          nuget restore TranslucentTB.slnx
+
+      - name: Build x64 Release
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) { throw 'MSBuild amd64 not found' }
+          Write-Host "Using MSBuild: $msbuild"
+          & $msbuild TranslucentTB.slnx /m /p:Configuration=Release /p:Platform=x64 /p:BuildType=Dev
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          if (Test-Path '.\x64\Release\Tests.exe') {
+            .\x64\Release\Tests.exe
+          } else {
+            Write-Host 'Tests.exe not found at expected path; listing x64\Release:'
+            Get-ChildItem '.\x64\Release' -ErrorAction SilentlyContinue
+            exit 1
+          }
+
+      - name: Create portable archive
+        shell: pwsh
+        run: |
+          ./.azp/scripts/create-portable.ps1 -Platform x64 -Configuration Release -WorkDir "$env:RUNNER_TEMP" -OutputDir "$env:RUNNER_TEMP\portable" -Compress
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TranslucentTB-portable-x64-release
+          path: ${{ runner.temp }}\portable\*.zip
+          if-no-files-found: error
