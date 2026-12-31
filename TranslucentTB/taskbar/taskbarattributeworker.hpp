@@ -153,13 +153,15 @@ private:
 	LoadableDll m_TAPDll;
 	PFN_INJECT_EXPLORER_TAP m_InjectExplorerTAP;
 	winrt::com_ptr<ITaskbarAppearanceService> m_TaskbarService;
-	TIMERPROC m_TapRetryTimerProc;
-	std::size_t m_TapRetryAttempt;
-	bool m_TapRetryTimerActive;
-	bool m_RetryingTap;
 
-	static constexpr UINT_PTR TAP_RETRY_TIMER_ID = 1;
-	static constexpr std::array<UINT, 4> TAP_RETRY_DELAYS_MS = { 5000, 15000, 30000, 60000 };
+	// Shared by taskbar detection and TAP initialization.
+	TIMERPROC m_TaskbarRetryTimerProc;
+	std::size_t m_TaskbarRetryAttempt;
+	bool m_TaskbarRetryTimerActive;
+	bool m_RetryingTaskbar;
+
+	static constexpr UINT_PTR TASKBAR_RETRY_TIMER_ID = 1;
+	static constexpr std::array<UINT, 4> TASKBAR_RETRY_DELAYS_MS = { 5000, 15000, 30000, 60000 };
 
 	// Other
 	bool m_IsWindows11;
@@ -177,7 +179,7 @@ private:
 	void CALLBACK OnWindowCreateDestroy(DWORD event, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD);
 	void CALLBACK OnForegroundWindowChange(DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD);
 	void CALLBACK OnWindowOrderChange(DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD);
-	void CALLBACK OnTapRetryTimer(UINT, UINT_PTR, DWORD);
+	void CALLBACK OnTaskbarRetryTimer(UINT, UINT_PTR, DWORD);
 	void OnStartVisibilityChange(bool state);
 	void OnTaskViewVisibilityChange(bool state);
 	void OnSearchVisibilityChange(bool state);
@@ -208,8 +210,8 @@ private:
 
 	template<void(*logger)(std::wstring_view, Window, HMONITOR) = LogWindowRemoval>
 	void RemoveWindow(Window window, taskbar_iterator it, AttributeRefresher &refresher);
-	void ScheduleTapRetry();
-	void CancelTapRetryTimer() noexcept;
+	void ScheduleTaskbarRetry(const wchar_t *reason);
+	void CancelTaskbarRetryTimer() noexcept;
 
 	// Other
 	static bool SetNewWindowExStyle(Window wnd, LONG_PTR oldStyle, LONG_PTR newStyle);
