@@ -47,7 +47,7 @@ jobs:
           $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe' | Select-Object -First 1
           if (-not $msbuild) { throw 'MSBuild amd64 not found' }
           Write-Host "Using MSBuild: $msbuild"
-          & $msbuild TranslucentTB.slnx /m /p:Configuration=Release /p:Platform=x64 /p:BuildType=Dev
+          & $msbuild TranslucentTB.slnx /m:1 /p:BuildInParallel=false /p:Configuration=Release /p:Platform=x64 /p:BuildType=Dev
 
       - name: Run unit tests
         shell: pwsh
@@ -71,4 +71,3 @@ jobs:
           name: TranslucentTB-portable-x64-release
           path: ${{ runner.temp }}\portable\*.zip
           if-no-files-found: error
-
