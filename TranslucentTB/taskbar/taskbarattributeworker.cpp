@@ -783,6 +783,7 @@ void TaskbarAttributeWorker::OnTaskbarRetryTimer(UINT, UINT_PTR, DWORD)
 
 	CancelTaskbarRetryTimer();
 	MessagePrint(spdlog::level::debug, L"Retrying taskbar initialization...");
+    SetPropW(m_WindowHandle, L"TTB.Test.Timer", reinterpret_cast<HANDLE>(GetTickCount64()));
 	m_RetryingTaskbar = true;
 	auto retryGuard = wil::scope_exit([this]
 	{
@@ -1544,6 +1545,12 @@ void TaskbarAttributeWorker::ResetState(bool manual)
 				m_LastExplorerPid = pid;
 
 				m_TaskbarType = GetTaskbarType(main_taskbar);
+                // Test build only: consume an explicit, one-shot test request.
+                if (RemovePropW(m_WindowHandle, L"TTB.Test.FailOnce"))
+                {
+                    m_TaskbarType = TaskbarType::Unknown;
+                    SetPropW(m_WindowHandle, L"TTB.Test.Failed", reinterpret_cast<HANDLE>(GetTickCount64()));
+                }
 
 				if (m_TaskbarType == TaskbarType::XAML)
 				{
@@ -1663,6 +1670,10 @@ void TaskbarAttributeWorker::ResetState(bool manual)
 		{
 			// Apply the calculated effects
 			RefreshAllAttributes();
+            if (!m_Taskbars.empty() && m_RetryingTaskbar)
+            {
+                SetPropW(m_WindowHandle, L"TTB.Test.Recovered", reinterpret_cast<HANDLE>(GetTickCount64()));
+            }
 		}
 		else
 		{
